@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Тренажёр" />
+  <meta name="theme-color" content="#12131f" />
+  <title>Тренажёр — Распознавание образов</title>
+  <!-- Telegram Mini App SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    /* ── Base ── */
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #12131f;
+      --surface: #1a1b2e;
+      --card: #0f3460;
+      --accent: #e94560;
+      --correct: #27ae60;
+      --wrong: #c0392b;
+      --text: #e8eaf6;
+      --subtext: #7986cb;
+      --idle: #1e3a5f;
+      --hover: #2a5080;
+      --train: #1a6b3a;
+      --stat: #0d4f6e;
+      --mixed: #6c3483;
+      --radius: 14px;
+      --safe-top: env(safe-area-inset-top, 0px);
+    }
+
+    html,
+    body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, 'SF Pro Display', 'Segoe UI', sans-serif;
+      overflow: hidden;
+    }
+
+    #app {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ── */
+    .header {
+      background: var(--surface);
+      padding: calc(var(--safe-top) + 14px) 20px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, .4);
+    }
+
+    .header h1 {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: .3px;
+    }
+
+    /* ── Scroll container ── */
+    .scroll {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 16px;
+    }
+
+    .scroll::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* ── Buttons ── */
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 15px 18px;
+      border-radius: var(--radius);
+      border: none;
+      cursor: pointer;
+      font-size: 15px;
+      font-weight: 600;
+      text-align: left;
+      transition: transform .1s, opacity .15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .btn:active {
+      transform: scale(.97);
+      opacity: .85;
+    }
+
+    .btn-topic {
+      background: var(--card);
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+
+    .btn-train {
+      background: var(--train);
+      color: #fff;
+      margin-bottom: 8px;
+    }
+
+    .btn-mixed {
+      background: var(--mixed);
+      color: #fff;
+      margin-bottom: 8px;
+    }
+
+    .btn-stat {
+      background: var(--stat);
+      color: #fff;
+      margin-bottom: 8px;
+    }
+
+    .btn-accent {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-outline {
+      background: var(--surface);
+      color: var(--subtext);
+      border: 1px solid var(--idle);
+    }
+
+    .btn-correct {
+      background: var(--correct) !important;
+      color: #fff !important;
+    }
+
+    .btn-wrong {
+      background: var(--wrong) !important;
+      color: #fff !important;
+    }
+
+    .btn-dim {
+      background: var(--idle) !important;
+      color: var(--subtext) !important;
+      pointer-events: none;
+    }
+
+    .btn-next {
+      background: var(--accent);
+      color: #fff;
+      text-align: center;
+      margin-top: 12px;
+      opacity: .4;
+      pointer-events: none;
+    }
+
+    .btn-next.active {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .btn-back {
+      background: var(--surface);
+      color: var(--subtext);
+      font-size: 14px;
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      margin-bottom: 12px;
+    }
+
+    .card p {
+      font-size: 15px;
+      line-height: 1.55;
+      color: var(--text);
+    }
+
+    /* ── Progress bar ── */
+    .progress-wrap {
+      height: 4px;
+      background: #0d0e1a;
+      flex-shrink: 0;
+    }
+
+    .progress-fill {
+      height: 4px;
+      background: var(--accent);
+      transition: width .3s;
+    }
+
+    /* ── Top bar info ── */
+    .topinfo {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--subtext);
+      margin-bottom: 10px;
+    }
+
+    .score-badge {
+      font-size: 13px;
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    /* ── Timer ── */
+    .timer {
+      font-size: 22px;
+      font-weight: 800;
+      text-align: center;
+      padding: 6px;
+      letter-spacing: 2px;
+      color: var(--correct);
+    }
+
+    .timer.warn {
+      color: #e67e22;
+    }
+
+    .timer.crit {
+      color: var(--wrong);
+      animation: pulse .5s infinite alternate;
+    }
+
+    @keyframes pulse {
+      to {
+        opacity: .5;
+      }
+    }
+
+    /* ── Result screen ── */
+    .result-center {
+      text-align: center;
+      padding: 20px 0;
+    }
+
+    .result-emoji {
+      font-size: 64px;
+      line-height: 1;
+    }
+
+    .result-pct {
+      font-size: 56px;
+      font-weight: 900;
+      margin: 8px 0;
+    }
+
+    .result-sub {
+      font-size: 16px;
+      color: var(--subtext);
+      margin-bottom: 6px;
+    }
+
+    .result-grade {
+      font-size: 14px;
+      color: var(--subtext);
+      font-style: italic;
+    }
+
+    /* ── Stats ── */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .stat-cell {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 14px;
+      text-align: center;
+    }
+
+    .stat-cell .val {
+      font-size: 22px;
+      font-weight: 800;
+    }
+
+    .stat-cell .lbl {
+      font-size: 11px;
+      color: var(--subtext);
+      margin-top: 2px;
+    }
+
+    .topic-bar {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      margin-bottom: 6px;
+    }
+
+    .topic-bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      margin-bottom: 6px;
+    }
+
+    .bar-bg {
+      height: 8px;
+      background: var(--idle);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 8px;
+      border-radius: 4px;
+      transition: width .4s;
+    }
+
+    .session-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--surface);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 4px;
+      font-size: 13px;
+    }
+
+    .section-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 16px 0 8px;
+      color: var(--text);
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--surface);
+      margin: 14px 0;
+    }
+
+    .tag-ok {
+      color: var(--correct);
+      font-weight: 700;
+    }
+
+    .tag-mid {
+      color: #e67e22;
+      font-weight: 700;
+    }
+
+    .tag-bad {
+      color: var(--wrong);
+      font-weight: 700;
+    }
+
+    /* ── Loading ── */
+    #loading {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      flex-direction: column;
+      gap: 16px;
+      font-size: 15px;
+      color: var(--subtext);
+    }
+
+    .spinner {
+      width: 36px;
+      height: 36px;
+      border: 3px solid var(--idle);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    #error-screen {
+      padding: 40px 20px;
+      text-align: center;
+      color: var(--wrong);
+      font-size: 15px;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="app">
+    <div id="loading">
+      <div class="spinner"></div><span>Загрузка вопросов…</span>
+    </div>
+  </div>
+
+  <script>
+    /* ── Constants ── */
+    const TRAINING_COUNT = 16;
+    const TRAINING_SECONDS = 16 * 60;
+    const STATS_KEY = 'quiz_stats_v1';
+
+    /* ── State ── */
+    let DATA = {};          // topic -> questions[]
+    let TOPICS = [];
+    let session = {};
+    let stats = loadStats();
+
+    /* ── Stats storage ── */
+    function loadStats() {
+      try { return JSON.parse(localStorage.getItem(STATS_KEY)) || { sessions: [], byTopic: {} }; }
+      catch { return { sessions: [], byTopic: {} }; }
+    }
+    function saveStats() { localStorage.setItem(STATS_KEY, JSON.stringify(stats)); }
+    function recordSession(topic, mode, total, correct) {
+      const pct = total ? Math.round(correct / total * 100) : 0;
+      stats.sessions.push({ date: fmtDate(), topic, mode, total, correct, pct });
+      if (stats.sessions.length > 50) stats.sessions = stats.sessions.slice(-50);
+      const bt = stats.byTopic[topic] = stats.byTopic[topic] || { total: 0, correct: 0 };
+      bt.total += total;
+      bt.correct += correct;
+      saveStats();
+    }
+
+    /* ── Helpers ── */
+    function fmtDate() {
+      const d = new Date();
+      return `${d.getDate().toString().padStart(2, '0')}.${(d.getMonth() + 1).toString().padStart(2, '0')}.${d.getFullYear()} ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
+    }
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+    function cleanOpt(s) { return s.replace(/^\d+[\)\.]\s*/, '').trim(); }
+    function hasAnswer(q) { return Number.isInteger(q.answer) && q.answer >= 1 && q.answer <= q.options.length; }
+    function gradeLabel(pct) {
+      if (pct >= 90) return 'Отлично! Материал освоен превосходно.';
+      if (pct >= 75) return 'Хорошо! Ещё немного — и идеал.';
+      if (pct >= 50) return 'Неплохо. Повторите сложные темы.';
+      return 'Стоит повторить материал.';
+    }
+    function pctColor(pct) { return pct >= 70 ? '#27ae60' : pct >= 50 ? '#e67e22' : '#c0392b'; }
+    function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+
+    /* ── App shell ── */
+    const app = document.getElementById('app');
+    function render(html) { app.innerHTML = html; }
+
+    /* ── Data loading ── */
+    async function init() {
+      try {
+        const resp = await fetch('questions.json');
+        if (!resp.ok) throw new Error(resp.statusText);
+        DATA = await resp.json();
+        TOPICS = Object.keys(DATA);
+        buildMenu();
+      } catch (e) {
+        app.innerHTML = `<div id="error-screen">
+      ⚠️ Не удалось загрузить вопросы.<br><br>
+      Убедитесь, что файл <b>questions.json</b> находится рядом с quiz_web.html и
+      вы открываете файл через веб-сервер, а не напрямую из файловой системы.<br><br>
+      <small style="color:#7986cb">Совет: запустите <code>python3 -m http.server 8080</code>
+      в папке с файлами и откройте http://localhost:8080/quiz_web.html</small>
+    </div>`;
+      }
+    }
+
+    /* ══════════════════ SCREENS ══════════════════ */
+
+    /* ── Menu ── */
+    function buildMenu() {
+      const topicBtns = TOPICS.map(t => {
+        const qs = DATA[t];
+        const ok = qs.filter(hasAnswer).length;
+        const bt = stats.byTopic[t];
+        const acc = bt && bt.total ? `⭐ ${Math.round(bt.correct / bt.total * 100)}%` : '';
+        return `<button class="btn btn-topic" onclick="startTopic('${t.replace(/'/g, "\\'")}')">
+      ${t} &nbsp;<span style="color:var(--subtext);font-size:13px">✅ ${ok}/${qs.length} ${acc}</span>
+    </button>`;
+      }).join('');
+
+      render(`
+    <div class="header"><h1>📖 Тренажёр — Распознавание образов</h1></div>
+    <div class="scroll">
+      <div style="display:flex;gap:8px;margin-bottom:8px">
+        <button class="btn btn-train" style="flex:1" onclick="startTraining()">
+          ⏱ Тренировка<br><small style="font-weight:400;font-size:12px">${TRAINING_COUNT} вопр. · ${TRAINING_SECONDS / 60} мин.</small>
+        </button>
+        <button class="btn btn-stat" style="flex:1" onclick="buildStats()">
+          📊 Статистика
+        </button>
+      </div>
+      <button class="btn btn-mixed" onclick="startTopic(null)">🔀 Все темы вперемешку</button>
+      <div class="divider"></div>
+      <div style="font-size:13px;color:var(--subtext);margin-bottom:10px">Тренировка по теме:</div>
+      ${topicBtns}
+    </div>
+  `);
+    }
+
+    /* ── Start normal session ── */
+    function startTopic(topic) {
+      const qs = topic
+        ? DATA[topic].filter(hasAnswer)
+        : TOPICS.flatMap(t => DATA[t].filter(hasAnswer));
+      if (!qs.length) { alert('Нет вопросов с ответами в этой теме.'); return; }
+      session = {
+        topic: topic || 'Все темы',
+        mode: 'normal',
+        qs: shuffle(qs),
+        idx: 0, score: 0, answered: 0, timerID: null, timeLeft: 0,
+      };
+      showQuestion();
+    }
+
+    /* ── Start training ── */
+    function startTraining() {
+      const all = TOPICS.flatMap(t => DATA[t].filter(hasAnswer));
+      if (all.length < TRAINING_COUNT) { alert('Недостаточно вопросов.'); return; }
+      session = {
+        topic: 'Тренировка',
+        mode: 'training',
+        qs: shuffle(all).slice(0, TRAINING_COUNT),
+        idx: 0, score: 0, answered: 0,
+        timeLeft: TRAINING_SECONDS, timerID: null,
+      };
+      showQuestion();
+    }
+
+    /* ── Question screen ── */
+    function showQuestion() {
+      clearTimer();
+      const q = session.qs[session.idx];
+      const total = session.qs.length;
+
+      // Shuffle options
+      const opts = q.options.map((o, i) => ({ text: cleanOpt(o), orig: i + 1 }));
+      const shuffled = shuffle(opts);
+      session.shuffled = shuffled;
+      session.correctNew = shuffled.findIndex(o => o.orig === q.answer) + 1; // 1-based
+
+      const pct = session.answered
+        ? Math.round(session.score / session.answered * 100)
+        : 0;
+      const timerHtml = session.mode === 'training'
+        ? `<div class="timer" id="timer">${fmtTime(session.timeLeft)}</div>` : '';
+      const progW = Math.round((session.idx / total) * 100);
+
+      const optBtns = shuffled.map((o, i) => `
+    <button class="btn btn-topic" id="opt${i + 1}" onclick="onAnswer(${i + 1})">
+      <span style="color:var(--subtext);margin-right:8px">${i + 1})</span>${o.text}
+    </button>`).join('');
+
+      render(`
+    <div class="header" style="justify-content:space-between;padding-left:16px;padding-right:16px">
+      <button class="btn btn-back" style="width:auto;padding:6px 12px;font-size:13px" onclick="buildMenu()">← Меню</button>
+      <span class="score-badge">✅${session.score} ❌${session.answered - session.score} ${pct}%</span>
+    </div>
+    <div class="progress-wrap"><div class="progress-fill" style="width:${progW}%"></div></div>
+    <div class="scroll">
+      ${timerHtml}
+      <div class="topinfo">
+        <span style="color:var(--subtext)">${session.topic}</span>
+        <span>Вопрос ${session.idx + 1} / ${total}</span>
+      </div>
+      <div class="card"><p>${q.question}</p></div>
+      <div id="opts">${optBtns}</div>
+      <button class="btn btn-next" id="nextBtn" onclick="nextQuestion()">Далее →</button>
+    </div>
+  `);
+
+      if (session.mode === 'training') startTimer();
+    }
+
+    /* ── Answer ── */
+    function onAnswer(idx) {
+      if (session.answeredThis) return;
+      session.answeredThis = true;
+      session.answered++;
+
+      const correct = session.correctNew;
+      const isOk = idx === correct;
+      if (isOk) session.score++;
+
+      for (let i = 1; i <= session.shuffled.length; i++) {
+        const b = document.getElementById(`opt${i}`);
+        if (!b) continue;
+        b.onclick = null;
+        if (i === correct) b.className = 'btn btn-correct';
+        else if (i === idx && !isOk) b.className = 'btn btn-wrong';
+        else b.className = 'btn btn-dim';
+      }
+      const nb = document.getElementById('nextBtn');
+      if (nb) nb.classList.add('active');
+    }
+
+    /* ── Next ── */
+    function nextQuestion() {
+      session.idx++;
+      session.answeredThis = false;
+      if (session.idx >= session.qs.length) {
+        recordSession(session.topic, session.mode, session.answered, session.score);
+        showResult();
+      } else {
+        showQuestion();
+      }
+    }
+
+    /* ── Timer ── */
+    function fmtTime(s) {
+      const m = Math.floor(s / 60), sec = s % 60;
+      return `⏱ ${m.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
+    }
+    function startTimer() {
+      session.timerID = setInterval(() => {
+        session.timeLeft--;
+        const el = document.getElementById('timer');
+        if (!el) { clearTimer(); return; }
+        el.textContent = fmtTime(session.timeLeft);
+        if (session.timeLeft <= 60) el.className = 'timer crit';
+        else if (session.timeLeft <= 180) el.className = 'timer warn';
+        if (session.timeLeft <= 0) { clearTimer(); timeUp(); }
+      }, 1000);
+    }
+    function clearTimer() {
+      if (session.timerID) clearInterval(session.timerID);
+      session.timerID = null;
+    }
+    function timeUp() {
+      recordSession(session.topic, session.mode, session.answered, session.score);
+      showResult(true);
+    }
+
+    /* ── Result screen ── */
+    function showResult(timeExpired = false) {
+      clearTimer();
+      const done = session.answered;
+      const correct = session.score;
+      const pct = done ? Math.round(correct / done * 100) : 0;
+      const emoji = pct >= 80 ? '🏆' : pct >= 50 ? '📈' : '😓';
+      const color = pctColor(pct);
+      const note = timeExpired ? '<div style="color:#e67e22;margin-bottom:8px">⏰ Время вышло!</div>' : '';
+
+      render(`
+    <div class="header"><h1>📊 Результат</h1></div>
+    <div class="scroll">
+      <div class="result-center">
+        ${note}
+        <div class="result-emoji">${emoji}</div>
+        <div class="result-pct" style="color:${color}">${pct}%</div>
+        <div class="result-sub">Правильных: ${correct} из ${done}</div>
+        <div style="font-size:13px;color:var(--subtext);margin-bottom:4px">Тема: ${session.topic}</div>
+        <div class="result-grade">${gradeLabel(pct)}</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:20px">
+        <button class="btn btn-topic" onclick="retry()">🔄 Ещё раз</button>
+        <button class="btn btn-stat"  onclick="buildStats()">📊 Статистика</button>
+        <button class="btn btn-accent" onclick="buildMenu()">🏠 Главное меню</button>
+      </div>
+    </div>
+  `);
+    }
+    function retry() {
+      if (session.mode === 'training') startTraining();
+      else if (session.topic === 'Все темы') startTopic(null);
+      else startTopic(session.topic);
+    }
+
+    /* ── Stats screen ── */
+    function buildStats() {
+      const sessions = stats.sessions || [];
+      const total_q = sessions.reduce((a, s) => a + s.total, 0);
+      const total_c = sessions.reduce((a, s) => a + s.correct, 0);
+      const overall = total_q ? Math.round(total_c / total_q * 100) : 0;
+
+      const topicBars = TOPICS.map(t => {
+        const q_count = DATA[t].length;
+        const bt = stats.byTopic[t] || { total: 0, correct: 0 };
+        const acc = bt.total ? Math.round(bt.correct / bt.total * 100) : 0;
+        const fc = pctColor(acc);
+        return `<div class="topic-bar">
+      <div class="topic-bar-label">
+        <span>${t} <span style="color:var(--subtext);font-size:11px">(${q_count} вопр.)</span></span>
+        <span style="font-weight:700;color:${fc}">${bt.total ? acc + '%' : '—'}</span>
+      </div>
+      <div class="bar-bg">
+        <div class="bar-fill" style="width:${acc}%;background:${fc}"></div>
+      </div>
+    </div>`;
+      }).join('');
+
+      const sessionRows = [...sessions].reverse().slice(0, 10).map(s => {
+        const icon = s.mode === 'training' ? '⏱' : '📚';
+        const col = pctColor(s.pct);
+        return `<div class="session-row">
+      <div>
+        <div>${icon} ${s.topic}</div>
+        <div style="color:var(--subtext);font-size:11px">${s.date} · ${s.correct}/${s.total}</div>
+      </div>
+      <span style="font-weight:800;color:${col}">${s.pct}%</span>
+    </div>`;
+      }).join('') || `<div style="color:var(--subtext);font-size:14px">Нет завершённых сессий.</div>`;
+
+      render(`
+    <div class="header" style="justify-content:space-between;padding-left:16px;padding-right:16px">
+      <button class="btn btn-back" style="width:auto;padding:6px 12px;font-size:13px" onclick="buildMenu()">← Меню</button>
+      <h1 style="font-size:17px">📊 Статистика</h1>
+      <button class="btn btn-back" style="width:80px;padding:6px 8px;font-size:12px;color:#ff7070;background:#3d1010" onclick="resetStats()">🗑 Сброс</button>
+    </div>
+    <div class="scroll">
+      <div class="section-title">📈 Общая</div>
+      <div class="stat-grid">
+        <div class="stat-cell"><div class="val">${sessions.length}</div><div class="lbl">Сессий</div></div>
+        <div class="stat-cell"><div class="val">${total_q}</div><div class="lbl">Вопросов</div></div>
+        <div class="stat-cell"><div class="val">${total_c}</div><div class="lbl">Правильных</div></div>
+        <div class="stat-cell"><div class="val" style="color:${pctColor(overall)}">${overall}%</div><div class="lbl">Точность</div></div>
+      </div>
+
+      <div class="section-title">📚 По темам</div>
+      ${topicBars}
+
+      <div class="section-title">🕘 Последние сессии</div>
+      ${sessionRows}
+
+      <div style="height:20px"></div>
+    </div>
+  `);
+    }
+    function resetStats() {
+      if (!confirm('Сбросить всю статистику?')) return;
+      stats = { sessions: [], byTopic: {} };
+      saveStats();
+      buildStats();
+    }
+
+    /* ── Telegram Mini App integration ── */
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();                          // full-screen
+      tg.setHeaderColor('#12131f');         // header matches bg
+      tg.setBackgroundColor('#12131f');
+      // Back button support
+      tg.BackButton.onClick(() => {
+        // Find any back/menu button and click it
+        const backBtn = document.querySelector('.btn-back');
+        if (backBtn) backBtn.click();
+        else buildMenu();
+      });
+    }
+
+    /* ── Bootstrap ── */
+    init();
+  </script>
+</body>
+
+</html>
